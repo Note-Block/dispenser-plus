@@ -36,7 +36,7 @@ import java.util.Map;
  * DispenserPlus
  * - 发射器中使用无原版行为的工具时，瞬间破坏面前方块，掉落按玩家使用该工具处理
  * - 不消耗工具耐久
- * - 食物优先随机喂给面前一格内的玩家/动物；玩家按原版食用逻辑立即应用
+ * - 食物优先随机喂给面前一格内的玩家或动物；玩家按原版食用逻辑立即应用
  * - 动物只让前方格内随机一只进入繁殖状态；两只靠原版繁殖机制
  * - 原版发射器已有行为的物品完全交给原版
  * - 所有玩家可使用功能；reload 命令仅 OP
@@ -206,7 +206,7 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
         if (target.getType().isAir() || target.isLiquid() || target.getType().getHardness() < 0.0f) {
             return false;
         }
-        // consume-tool-durability=false 时保留原工具（不消耗耐久）；
+        // consume-tool-durability=false 时保留原工具；
         // 开启后，把原版破坏逻辑可能修改过的工具写回发射器。
         ItemStack original = null;
         if (slot >= 0) {
@@ -298,7 +298,7 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
                 return false;
             }
 
-            // 只执行 Consumable 的食物/效果处理，由插件自己处理碗/瓶子等剩余物，不让它进玩家背包
+            // 只执行 Consumable 的食物处理，由插件自己处理碗/瓶子等剩余物，不让它进玩家背包
             Method onConsume = consumable.getClass().getMethod("onConsume",
                     levelClass, livingClass, nmsItemStackClass);
             onConsume.invoke(consumable, level, nmsPlayer, nmsStack);
