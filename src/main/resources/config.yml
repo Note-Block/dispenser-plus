@@ -1,11 +1,61 @@
-# DispenserPlus
-# All players can use these features; only the reload command is restricted to OPs.
+# ============================================================================
+#  DispenserPlus 配置
+# ============================================================================
+#  发射器功能增强：
+#  - 放入没有原版发射器行为的工具时，破坏正前方方块；
+#  - 放入食物时，随机投喂正前方一格内的玩家或动物。
+#  所有玩家都可以使用本插件功能；只有 reload 命令需要 OP。
+#  修改后可在游戏内执行 /dispenserplus reload 热重载。
+# ============================================================================
+
 features:
-  # Tools without vanilla dispenser behavior break the block in front.
+  # 是否允许发射器使用工具破坏前方的方块
   tool-break: true
-  # Feed players / animals in the single block in front of the dispenser.
+
+  # 是否允许发射器给正前方一格内的动物投喂食物
   feed-animals: true
+
+  # 是否允许发射器给正前方一格内的玩家投喂食物
   feed-players: true
+
+# 哪些工具可以被发射器用来破坏方块
+tools:
+  # 剪刀
+  shears: true
+  # 镐
+  pickaxe: true
+  # 斧
+  axe: true
+  # 铲
+  shovel: true
+  # 锄
+  hoe: true
+  # 剑
+  sword: true
+
 settings:
-  # Drop experience like a player block break. Some blocks may not provide XP.
+  # 工具破坏方块时是否掉落经验（按玩家破坏方式处理）
   drop-experience: true
+
+  # 工具破坏方块后是否消耗耐久
+  # false = 发射器里的工具不消耗耐久（默认，也是当前服务器行为）
+  # true = 把原版破坏逻辑修改后的工具写回发射器
+  consume-tool-durability: false
+
+  # 玩家最大饥饿值；只有低于这个值的玩家才会被投喂
+  # 20 = 只有没满饥饿的玩家；范围 1-20
+  player-max-food-level: 20
+
+  # 成年动物被投喂后进入待繁殖状态的 tick 数
+  # 600 tick = 30 秒（原版默认）
+  animal-love-ticks: 600
+
+  # 幼年动物每次投喂加速成长的除数
+  # 原版：-age / 10；数值越大，每次成长越慢
+  baby-age-up-divisor: 10
+
+  # 投喂玩家时，碗/玻璃瓶等剩余物的处理方式：
+  # drop      = 丢在玩家脚下（默认）
+  # inventory = 放入玩家背包，背包满时再丢出
+  # none      = 不保留剩余物，直接丢入虚空
+  remainder-mode: drop

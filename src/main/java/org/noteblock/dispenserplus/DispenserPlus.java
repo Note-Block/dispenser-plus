@@ -47,6 +47,17 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
     private boolean feedAnimalsEnabled;
     private boolean feedPlayersEnabled;
     private boolean dropExperience;
+    private boolean consumeToolDurability;
+    private boolean toolShears;
+    private boolean toolPickaxe;
+    private boolean toolAxe;
+    private boolean toolShovel;
+    private boolean toolHoe;
+    private boolean toolSword;
+    private int playerMaxFoodLevel;
+    private int animalLoveTicks;
+    private int babyAgeUpDivisor;
+    private String remainderMode;
 
     private Method asNmsCopy;
     private Map<?, ?> dispenserRegistry;
@@ -69,6 +80,24 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
         feedAnimalsEnabled = getConfig().getBoolean("features.feed-animals", true);
         feedPlayersEnabled = getConfig().getBoolean("features.feed-players", true);
         dropExperience = getConfig().getBoolean("settings.drop-experience", true);
+        consumeToolDurability = getConfig().getBoolean("settings.consume-tool-durability", false);
+        toolShears = getConfig().getBoolean("tools.shears", true);
+        toolPickaxe = getConfig().getBoolean("tools.pickaxe", true);
+        toolAxe = getConfig().getBoolean("tools.axe", true);
+        toolShovel = getConfig().getBoolean("tools.shovel", true);
+        toolHoe = getConfig().getBoolean("tools.hoe", true);
+        toolSword = getConfig().getBoolean("tools.sword", true);
+        playerMaxFoodLevel = Math.max(1, Math.min(20, getConfig().getInt("settings.player-max-food-level", 20)));
+        animalLoveTicks = Math.max(1, getConfig().getInt("settings.animal-love-ticks", 600));
+        babyAgeUpDivisor = Math.max(1, getConfig().getInt("settings.baby-age-up-divisor", 10));
+        remainderMode = getConfig().getString("settings.remainder-mode", "drop");
+        if (remainderMode == null) {
+            remainderMode = "drop";
+        }
+        remainderMode = remainderMode.trim().toLowerCase();
+        if (!"drop".equals(remainderMode) && !"inventory".equals(remainderMode) && !"none".equals(remainderMode)) {
+            remainderMode = "drop";
+        }
     }
 
     private void initNms() {
@@ -147,14 +176,14 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
         }
     }
 
-    private static boolean isTool(ItemStack item) {
+    private boolean isTool(ItemStack item) {
         String name = item.getType().name();
-        return name.equals("SHEARS")
-                || name.endsWith("_PICKAXE")
-                || name.endsWith("_AXE")
-                || name.endsWith("_SHOVEL")
-                || name.endsWith("_HOE")
-                || name.endsWith("_SWORD");
+        return (toolShears && name.equals("SHEARS"))
+                || (toolPickaxe && name.endsWith("_PICKAXE"))
+                || (toolAxe && name.endsWith("_AXE"))
+                || (toolShovel && name.endsWith("_SHOVEL"))
+                || (toolHoe && name.endsWith("_HOE"))
+                || (toolSword && name.endsWith("_SWORD"));
     }
 
     private static boolean isFood(ItemStack item) {
@@ -177,8 +206,8 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
         if (target.getType().isAir() || target.isLiquid() || target.getType().getHardness() < 0.0f) {
             return false;
         }
-        // 工具可以重复使用，不消耗耐久；breakNaturally 可能顺带给传入/事件物品加耐久损耗，
-        // 所以保存原物品，破坏完成后恢复发射器中的原工具。
+        // consume-tool-durability=false 时保留原工具（不消耗耐久）；
+        // 开启后，把原版破坏逻辑可能修改过的工具写回发射器。
         ItemStack original = null;
         if (slot >= 0) {
             ItemStack existing = dispenser.getInventory().getItem(slot);
@@ -186,9 +215,15 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
                 original = existing.clone();
             }
         }
-        boolean broken = target.breakNaturally(tool.clone(), true, dropExperience);
+        ItemStack toolForBreak = tool.clone();
+        boolean broken = target.breakNaturally(toolForBreak, true, dropExperience);
         if (slot >= 0 && original != null) {
-            dispenser.getInventory().setItem(slot, original);
+            if (consumeToolDurability) {
+                ItemStack remainingTool = toolForBreak.getType().isAir() ? null : toolForBreak;
+                dispenser.getInventory().setItem(slot, remainingTool);
+            } else {
+                dispenser.getInventory().setItem(slot, original);
+            }
         }
         return broken;
     }
@@ -240,7 +275,7 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
         if (gameMode == GameMode.CREATIVE || gameMode == GameMode.SPECTATOR) {
             return false;
         }
-        return player.getFoodLevel() < 20;
+        return player.getFoodLevel() < playerMaxFoodLevel;
     }
 
     private boolean feedPlayer(Player player, ItemStack food) {
@@ -277,7 +312,15 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
                     Method asBukkitCopy = craftItemStack.getMethod("asBukkitCopy", nmsItemStackClass);
                     ItemStack bukkitRemainder = (ItemStack) asBukkitCopy.invoke(null, remainder);
                     if (bukkitRemainder != null && !bukkitRemainder.getType().isAir()) {
-                        player.getWorld().dropItemNaturally(player.getLocation(), bukkitRemainder);
+                        if ("drop".equals(remainderMode)) {
+                            player.getWorld().dropItemNaturally(player.getLocation(), bukkitRemainder);
+                        } else if ("inventory".equals(remainderMode)) {
+                            java.util.Map<Integer, ItemStack> leftovers = player.getInventory().addItem(bukkitRemainder);
+                            for (ItemStack leftover : leftovers.values()) {
+                                player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+                            }
+                        }
+                        // remainder-mode: none 时直接丢弃剩余物
                     }
                 }
             }
@@ -295,7 +338,7 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
             if (age >= 0) {
                 return false;
             }
-            int grow = Math.max(1, -age / 10);
+            int grow = Math.max(1, -age / babyAgeUpDivisor);
             animals.setAge(Math.min(0, age + grow));
             world.spawnParticle(Particle.HAPPY_VILLAGER,
                     location.clone().add(0, 0.5, 0), 3, 0.3, 0.3, 0.3);
@@ -306,7 +349,7 @@ public final class DispenserPlus extends JavaPlugin implements Listener {
             return false;
         }
         animals.setBreedCause(null);
-        animals.setLoveModeTicks(600);
+        animals.setLoveModeTicks(animalLoveTicks);
         world.spawnParticle(Particle.HEART,
                 location.clone().add(0, 1.0, 0), 3, 0.3, 0.3, 0.3);
         world.playSound(location, Sound.ENTITY_GENERIC_EAT, SoundCategory.NEUTRAL, 0.8f, 1.0f);
