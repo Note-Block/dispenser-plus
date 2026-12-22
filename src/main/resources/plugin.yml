@@ -1,0 +1,14 @@
+name: DispenserPlus
+version: 1.0.0
+main: org.noteblock.dispenserplus.DispenserPlus
+api-version: '1.21'
+description: Dispensers can use tools to break blocks and feed players or animals.
+commands:
+  dispenserplus:
+    description: DispenserPlus admin commands
+    usage: /<command> reload
+    permission: dispenserplus.admin
+permissions:
+  dispenserplus.admin:
+    description: Allows reloading DispenserPlus
+    default: op

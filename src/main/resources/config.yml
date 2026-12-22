@@ -1,0 +1,11 @@
+# DispenserPlus
+# All players can use these features; only the reload command is restricted to OPs.
+features:
+  # Tools without vanilla dispenser behavior break the block in front.
+  tool-break: true
+  # Feed players / animals in the single block in front of the dispenser.
+  feed-animals: true
+  feed-players: true
+settings:
+  # Drop experience like a player block break. Some blocks may not provide XP.
+  drop-experience: true
